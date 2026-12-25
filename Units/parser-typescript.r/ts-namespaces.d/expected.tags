@@ -1,6 +1,6 @@
 Validation	input.ts	/^namespace Validation {$/;"	n
 StringValidator	input.ts	/^    export interface StringValidator {$/;"	i	namespace:Validation
-isAcceptable	input.ts	/^        isAcceptable(s: string): boolean;$/;"	m	interface:Validation.StringValidator
+isAcceptable	input.ts	/^        isAcceptable(s: string): boolean;$/;"	m	interface:Validation.StringValidator	typeref:typename:boolean
 lettersRegexp	input.ts	/^    const lettersRegexp = \/^[A-Za-z]+$\/;$/;"	C	namespace:Validation
 numberRegexp	input.ts	/^    const numberRegexp = \/^[0-9]+$\/;$/;"	C	namespace:Validation
 LettersOnlyValidator	input.ts	/^    export class LettersOnlyValidator implements StringValidator {$/;"	c	namespace:Validation

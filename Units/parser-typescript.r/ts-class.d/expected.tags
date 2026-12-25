@@ -46,18 +46,18 @@ fun	input.ts	/^  public fun: (a: 22 | 30, b: CPoint) => number | string;$/;"	p	c
 f	input.ts	/^  static f(a: A, b: B) {$/;"	m	class:A	properties:static
 a	input.ts	/^  static f(a: A, b: B) {$/;"	z	method:A.f
 b	input.ts	/^  static f(a: A, b: B) {$/;"	z	method:A.f
-getXAsT	input.ts	/^  getXAsT<T = any>(): T {$/;"	m	class:A
+getXAsT	input.ts	/^  getXAsT<T = any>(): T {$/;"	m	class:A	typeref:typename:T
 register	input.ts	/^  register(...args) {$/;"	m	class:A
 args	input.ts	/^  register(...args) {$/;"	z	method:A.register
 longArgsFun	input.ts	/^  longArgsFun(options: {$/;"	m	class:A
 options	input.ts	/^  longArgsFun(options: {$/;"	z	method:A.longArgsFun
-closure	input.ts	/^  closure($/;"	m	class:A
+closure	input.ts	/^  closure($/;"	m	class:A	typeref:typename:(path: string, callback: Function) => any
 x	input.ts	/^    x: number,$/;"	z	method:A.closure
 normalizedPath	input.ts	/^    const normalizedPath = path === '\/*' ? '' : path;$/;"	C	method:A.closure
 X	input.ts	/^class X {$/;"	c
-f	input.ts	/^    public f(a: T): number {$/;"	m	class:X
+f	input.ts	/^    public f(a: T): number {$/;"	m	class:X	typeref:typename:number
 a	input.ts	/^    public f(a: T): number {$/;"	z	method:X.f
-g	input.ts	/^    public g(a: T): number {$/;"	m	class:X
+g	input.ts	/^    public g(a: T): number {$/;"	m	class:X	typeref:typename:number
 a	input.ts	/^    public g(a: T): number {$/;"	z	method:X.g
 C	input.ts	/^class C extends A implements B, D {$/;"	c	inherits:A,B,D
 x	input.ts	/^    x: number;$/;"	p	class:C
@@ -67,8 +67,8 @@ A	input.ts	/^class A<T> implements I<T>$/;"	c	inherits:I
 TasksService	input.ts	/^export class TasksService {$/;"	c
 tasks	input.ts	/^  private tasks: string[] = [];$/;"	p	class:TasksService
 taskObj	input.ts	/^  private taskObj: object = {};$/;"	p	class:TasksService
-getAllTasks	input.ts	/^  getAllTasks(): string[] {$/;"	m	class:TasksService
-getTaskObj	input.ts	/^  getTaskObj(): object {$/;"	m	class:TasksService
+getAllTasks	input.ts	/^  getAllTasks(): string[] {$/;"	m	class:TasksService	typeref:typename:string[]
+getTaskObj	input.ts	/^  getTaskObj(): object {$/;"	m	class:TasksService	typeref:typename:object
 Test	input-0.ts	/^export class Test {$/;"	c
 var	input-0.ts	/^    public var?: string;$/;"	p	class:Test
 foo	input-0.ts	/^    public foo() {$/;"	m	class:Test

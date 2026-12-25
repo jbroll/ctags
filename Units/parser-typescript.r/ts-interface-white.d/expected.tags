@@ -1,24 +1,24 @@
 Mover	input.ts	/^interface Mover {$/;"	i
-move	input.ts	/^  move(): void$/;"	m	interface:Mover
-getStatus	input.ts	/^  getStatus(): { speed: number }$/;"	m	interface:Mover
+move	input.ts	/^  move(): void$/;"	m	interface:Mover	typeref:typename:void
+getStatus	input.ts	/^  getStatus(): { speed: number }$/;"	m	interface:Mover	typeref:typename:{ speed: number }
 Shaker	input.ts	/^interface Shaker {$/;"	i
-shake	input.ts	/^  shake(): void$/;"	m	interface:Shaker
-getStatus	input.ts	/^  getStatus(): { frequency: number }$/;"	m	interface:Shaker
+shake	input.ts	/^  shake(): void$/;"	m	interface:Shaker	typeref:typename:void
+getStatus	input.ts	/^  getStatus(): { frequency: number }$/;"	m	interface:Shaker	typeref:typename:{ frequency: number }
 MoverShaker	input.ts	/^interface MoverShaker extends Mover, Shaker {$/;"	i
-getStatus	input.ts	/^  getStatus(\/*)*\/): { speed: number; frequency: number }$/;"	m	interface:MoverShaker
-getSomething	input.ts	/^  getSomething(): \/* } *\/ void$/;"	m	interface:MoverShaker
+getStatus	input.ts	/^  getStatus(\/*)*\/): { speed: number; frequency: number }$/;"	m	interface:MoverShaker	typeref:typename:{ speed: number; frequency: number }
+getSomething	input.ts	/^  getSomething(): \/* } *\/ void$/;"	m	interface:MoverShaker	typeref:typename:void
 getSomethingSophisticated	input.ts	/^  getSomethingSophisticated()\/*$/;"	m	interface:MoverShaker
-getTpl	input.ts	/^  getTpl<T>(): Promise<T>$/;"	m	interface:MoverShaker
+getTpl	input.ts	/^  getTpl<T>(): Promise<T>$/;"	m	interface:MoverShaker	typeref:typename:Promise<T>
 SimpleRecord	input.ts	/^interface SimpleRecord {$/;"	i
 propertyA	input.ts	/^  propertyA: number$/;"	p	interface:SimpleRecord
 propertyB	input.ts	/^  propertyB: string$/;"	p	interface:SimpleRecord
 propertyC	input.ts	/^  readonly propertyC: []$/;"	p	interface:SimpleRecord
 withoutType	input.ts	/^  withoutType?$/;"	p	interface:SimpleRecord
 Document	input.ts	/^interface Document {$/;"	i
-createElement	input.ts	/^  createElement(tagName: "div"): HTMLDivElement$/;"	m	interface:Document
-createElement	input.ts	/^  createElement(tagName: "span"): HTMLSpanElement$/;"	m	interface:Document
-createElement	input.ts	/^  createElement(tagName: "canvas"): HTMLCanvasElement$/;"	m	interface:Document
-createElement	input.ts	/^  createElement(tagName: string): HTMLElement$/;"	m	interface:Document
+createElement	input.ts	/^  createElement(tagName: "div"): HTMLDivElement$/;"	m	interface:Document	typeref:typename:HTMLDivElement
+createElement	input.ts	/^  createElement(tagName: "span"): HTMLSpanElement$/;"	m	interface:Document	typeref:typename:HTMLSpanElement
+createElement	input.ts	/^  createElement(tagName: "canvas"): HTMLCanvasElement$/;"	m	interface:Document	typeref:typename:HTMLCanvasElement
+createElement	input.ts	/^  createElement(tagName: string): HTMLElement$/;"	m	interface:Document	typeref:typename:HTMLElement
 CompilerOptions	input.ts	/^interface CompilerOptions {$/;"	i
 strict	input.ts	/^  strict?: boolean$/;"	p	interface:CompilerOptions
 sourcePath	input.ts	/^  sourcePath?: string$/;"	p	interface:CompilerOptions

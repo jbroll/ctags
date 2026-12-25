@@ -85,8 +85,8 @@ a	input.ts	/^  static f(a: A, b: B) {$/;"	z	method:A.f
 A.f.a	input.ts	/^  static f(a: A, b: B) {$/;"	z	method:A.f
 b	input.ts	/^  static f(a: A, b: B) {$/;"	z	method:A.f
 A.f.b	input.ts	/^  static f(a: A, b: B) {$/;"	z	method:A.f
-getXAsT	input.ts	/^  getXAsT<T = any>(): T {$/;"	m	class:A
-A.getXAsT	input.ts	/^  getXAsT<T = any>(): T {$/;"	m	class:A
+getXAsT	input.ts	/^  getXAsT<T = any>(): T {$/;"	m	class:A	typeref:typename:T
+A.getXAsT	input.ts	/^  getXAsT<T = any>(): T {$/;"	m	class:A	typeref:typename:T
 register	input.ts	/^  register(...args) {$/;"	m	class:A
 A.register	input.ts	/^  register(...args) {$/;"	m	class:A
 args	input.ts	/^  register(...args) {$/;"	z	method:A.register
@@ -95,8 +95,8 @@ longArgsFun	input.ts	/^  longArgsFun(options: {$/;"	m	class:A
 A.longArgsFun	input.ts	/^  longArgsFun(options: {$/;"	m	class:A
 options	input.ts	/^  longArgsFun(options: {$/;"	z	method:A.longArgsFun
 A.longArgsFun.options	input.ts	/^  longArgsFun(options: {$/;"	z	method:A.longArgsFun
-closure	input.ts	/^  closure($/;"	m	class:A
-A.closure	input.ts	/^  closure($/;"	m	class:A
+closure	input.ts	/^  closure($/;"	m	class:A	typeref:typename:(path: string, callback: Function) => any
+A.closure	input.ts	/^  closure($/;"	m	class:A	typeref:typename:(path: string, callback: Function) => any
 x	input.ts	/^    x: number,$/;"	z	method:A.closure
 A.closure.x	input.ts	/^    x: number,$/;"	z	method:A.closure
 normalizedPath	input.ts	/^    const normalizedPath = path === '\/*' ? '' : path$/;"	C	method:A.closure
