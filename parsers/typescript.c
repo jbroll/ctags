@@ -361,6 +361,7 @@ typedef void (*Parser)(const int c, tokenInfo *const,
 					   parserState *state, parserResult *const);
 
 static bool tryParser(Parser parser, tokenInfo *const token, bool skipWhite);
+static vString *parseReturnType (tokenInfo *const token);
 CTAGS_INLINE void parseStringRegex(const int c, tokenInfo * const token,
 								   parserState *state, parserResult * const result);
 CTAGS_INLINE void parseStringSQuote(const int c, tokenInfo * const token,
@@ -421,6 +422,41 @@ static void sanitizeRawText (vString *text)
 			vStringChar (text, i) = ' ';
 	}
 	TRACE_LEAVE ();
+}
+
+static vString *trimRawText (vString *text)
+{
+	size_t start = 0;
+	size_t end = text ? vStringLength (text) : 0;
+	vString *result = vStringNew ();
+
+	TRACE_ENTER ();
+	if (text == NULL)
+	{
+		TRACE_LEAVE ();
+		return result;
+	}
+
+	while (start < end && vStringChar (text, start) == ' ')
+		start++;
+	while (end > start && vStringChar (text, end - 1) == ' ')
+		end--;
+
+	while (start < end)
+		vStringPut (result, vStringChar (text, start++));
+
+	vStringDelete (text);
+	TRACE_LEAVE ();
+	return result;
+}
+
+static char lastSignificantChar (const vString *text)
+{
+	size_t i = vStringLength (text);
+
+	while (i > 0 && vStringChar (text, i - 1) == ' ')
+		i--;
+	return i > 0 ? vStringChar (text, i - 1) : '\0';
 }
 
 static void attachSignature (const int index, vString *signature, vString *returnType)
@@ -1331,7 +1367,10 @@ static void parseInterfaceBody (const int scope, tokenInfo *const token)
 						}
 						vStringDelete (genericPrefix);
 						genericPrefix = NULL;
-						attachSignature (nscope, signature, NULL);
+						{
+							vString *returnType = parseReturnType (token);
+							attachSignature (nscope, signature, returnType);
+						}
 						deleteToken (member);
 						member = NULL;
 						visibility = 0;
@@ -1997,9 +2036,11 @@ static void parseFunction (const int scope, tokenInfo *const token)
 
 	{
 		vString *signature = NULL;
+		vString *returnType;
 
 		parseFunctionArgs (nscope, token, &signature);
-		attachSignature (nscope, signature, NULL);
+		returnType = parseReturnType (token);
+		attachSignature (nscope, signature, returnType);
 	}
 	parseFunctionBody (nscope, token);
 
@@ -2094,6 +2135,101 @@ static void parsePropertyType (tokenInfo *const token, vString *capturedType)
 	clearPoolToken (token);
 
 	TRACE_LEAVE();
+}
+
+MULTI_CHAR_PARSER_DEF (ReturnTypeChars, "\n;|&,):?.{",
+		TOKEN_NL, TOKEN_SEMICOLON, TOKEN_PIPE, TOKEN_AMPERSAND,
+		TOKEN_COMMA, TOKEN_CLOSE_PAREN, TOKEN_COLON, TOKEN_QUESTION_MARK,
+		TOKEN_PERIOD, TOKEN_OPEN_CURLY)
+static vString *parseReturnType (tokenInfo *const token)
+{
+	vString *returnType = vStringNew ();
+	bool parsed;
+	bool typeStarted = false;
+	vString *result;
+
+	TRACE_ENTER ();
+	if (! tryParser ((Parser) parseColon, token, true))
+	{
+		vStringDelete (returnType);
+		TRACE_LEAVE ();
+		return NULL;
+	}
+
+	do
+	{
+		clearPoolToken (token);
+
+		parsed = tryInSequence (token, false,
+								parseComment,
+								parseStringSQuote,
+								parseStringDQuote,
+								parseStringTemplate,
+								parseStringRegex,
+								parseParens,
+								parseGeneric,
+								parseSquares,
+								parseNumber,
+								parseArrow,
+								parseReturnTypeChars,
+								parseIdentifier,
+								NULL);
+		if (! parsed)
+			break;
+
+		if (isType (token, TOKEN_NL))
+		{
+			char last = lastSignificantChar (returnType);
+			if (typeStarted && last != '|' && last != '&' && last != '.' &&
+				last != '<' && last != ',' && last != '(' && last != '?' &&
+				last != ':')
+				break;
+			continue;
+		}
+		if (isType (token, TOKEN_SEMICOLON))
+		{
+			uwiUngetC (';');
+			break;
+		}
+		if (isType (token, TOKEN_COMMA))
+		{
+			uwiUngetC (',');
+			break;
+		}
+		if (isType (token, TOKEN_CLOSE_PAREN))
+		{
+			uwiUngetC (')');
+			break;
+		}
+		if (isType (token, TOKEN_OPEN_CURLY))
+		{
+			char last = lastSignificantChar (returnType);
+			bool typeBrace = (last == '\0' || last == ':' || last == '|' ||
+							  last == '&' || last == '<' || last == ',' ||
+							  last == '(' || last == '?' || last == '=');
+			uwiUngetC ('{');
+			if (! typeBrace)
+				break;
+			if (! tryParser ((Parser) parseCurlies, token, false))
+				break;
+			appendRawToken (returnType, token);
+			typeStarted = true;
+			continue;
+		}
+
+		appendRawToken (returnType, token);
+		typeStarted = true;
+	} while (parsed);
+
+	result = trimRawText (returnType);
+	if (vStringLength (result) == 0)
+	{
+		vStringDelete (result);
+		TRACE_LEAVE ();
+		return NULL;
+	}
+	TRACE_LEAVE ();
+	return result;
 }
 
 MULTI_CHAR_PARSER_DEF (ConstructorParamsChars, "\n(", TOKEN_NL, TOKEN_OPEN_PAREN)
@@ -2356,10 +2492,12 @@ static void parseClassBody (const int scope, tokenInfo *const token)
 
 							{
 								vString *signature = NULL;
+								vString *returnType;
 
 								parseConstructorParams (scope, nscope, token,
 														&signature);
-								attachSignature (nscope, signature, NULL);
+								returnType = parseReturnType (token);
+								attachSignature (nscope, signature, returnType);
 								vStringDelete (genericPrefix);
 								genericPrefix = NULL;
 							}
@@ -2473,6 +2611,7 @@ static void parseClassBody (const int scope, tokenInfo *const token)
 
 					{
 						vString *signature = NULL;
+						vString *returnType;
 
 						parseFunctionArgs (nscope, token, &signature);
 						if (genericPrefix && vStringLength (genericPrefix) > 0)
@@ -2488,7 +2627,8 @@ static void parseClassBody (const int scope, tokenInfo *const token)
 						}
 						vStringDelete (genericPrefix);
 						genericPrefix = NULL;
-						attachSignature (nscope, signature, NULL);
+						returnType = parseReturnType (token);
+						attachSignature (nscope, signature, returnType);
 					}
 					parseFunctionBody (nscope, token);
 
