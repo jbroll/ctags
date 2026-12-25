@@ -1,0 +1,32 @@
+standalone	input.ts	/^export function standalone<T>(input: T, mode: "a" | "b" = "a"): T | undefined {$/;"	f	signature:<T>(input: T, mode: "a" | "b" = "a")
+input	input.ts	/^export function standalone<T>(input: T, mode: "a" | "b" = "a"): T | undefined {$/;"	z	function:standalone
+mode	input.ts	/^export function standalone<T>(input: T, mode: "a" | "b" = "a"): T | undefined {$/;"	z	function:standalone
+fetchUser	input.ts	/^export async function fetchUser(id: string, opts?: { verbose?: boolean }): Promise<string | null/;"	f	signature:(id: string, opts?: {verbose?: boolean})
+id	input.ts	/^export async function fetchUser(id: string, opts?: { verbose?: boolean }): Promise<string | null/;"	z	function:fetchUser
+opts	input.ts	/^export async function fetchUser(id: string, opts?: { verbose?: boolean }): Promise<string | null/;"	z	function:fetchUser
+Base	input.ts	/^export abstract class Base<T> {$/;"	c
+find	input.ts	/^  protected abstract find(id: string): Promise<T>;$/;"	m	class:Base	signature:(id: string)
+id	input.ts	/^  protected abstract find(id: string): Promise<T>;$/;"	z	method:Base.find
+Service	input.ts	/^export class Service extends Base<string> {$/;"	c
+constructor	input.ts	/^  constructor(private readonly db: Database, public retries: number = 3) {}$/;"	m	class:Service	signature:(private readonly db: Database, public retries: number = 3)
+db	input.ts	/^  constructor(private readonly db: Database, public retries: number = 3) {}$/;"	p	class:Service
+retries	input.ts	/^  constructor(private readonly db: Database, public retries: number = 3) {}$/;"	p	class:Service
+create	input.ts	/^  static create(): Service {$/;"	m	class:Service	signature:()
+count	input.ts	/^  get count(): number {$/;"	m	class:Service	signature:()
+find	input.ts	/^  find(id: string): Promise<string> {$/;"	m	class:Service	signature:(id: string)
+id	input.ts	/^  find(id: string): Promise<string> {$/;"	z	method:Service.find
+helper	input.ts	/^  helper<TInput extends object>(x: TInput, y: number[]): TInput[] {$/;"	m	class:Service	signature:<TInput extends object>(x: TInput, y: number[])
+x	input.ts	/^  helper<TInput extends object>(x: TInput, y: number[]): TInput[] {$/;"	z	method:Service.helper
+y	input.ts	/^  helper<TInput extends object>(x: TInput, y: number[]): TInput[] {$/;"	z	method:Service.helper
+User	input.ts	/^export interface User {$/;"	i
+greet	input.ts	/^  greet(): string;$/;"	m	interface:User	signature:()
+greet	input.ts	/^  greet(name: string): string;$/;"	m	interface:User	signature:(name: string)
+overloaded	input.ts	/^export function overloaded(a: string): void;$/;"	f	signature:(a: string)
+a	input.ts	/^export function overloaded(a: string): void;$/;"	z	function:overloaded
+overloaded	input.ts	/^export function overloaded(a: number): void;$/;"	f	signature:(a: number)
+a	input.ts	/^export function overloaded(a: number): void;$/;"	z	function:overloaded
+overloaded	input.ts	/^export function overloaded(a: unknown): void {}$/;"	f	signature:(a: unknown)
+a	input.ts	/^export function overloaded(a: unknown): void {}$/;"	z	function:overloaded
+multiline	input.ts	/^export function multiline($/;"	f	signature:(a: number, b?: string)
+a	input.ts	/^  a: number,$/;"	z	function:multiline
+b	input.ts	/^  b?: string$/;"	z	function:multiline
