@@ -116,6 +116,10 @@ TypeScript:
 
     * Tag consecutive class fields that have no type annotations,
       initializers, or trailing semicolons.
+    * Record the parameter list of functions, methods, constructors, and
+      interface methods in the ``signature`` field, and the return type in
+      the ``typeref`` field. Generic type parameters are included at the
+      beginning of the signature. (parser version: 2.2)
 
 C#:
 

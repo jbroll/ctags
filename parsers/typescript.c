@@ -2995,8 +2995,8 @@ extern parserDefinition *TypeScriptParser (void)
 	def->initStats = initStats;
 	def->printStats = printStats;
 
-	def->versionCurrent = 1;
-	def->versionAge = 1;
+	def->versionCurrent = 2;
+	def->versionAge = 2;
 
 	return def;
 }
