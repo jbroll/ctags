@@ -278,6 +278,7 @@ typedef struct sBlockState {
 	int parsed;
 	int nestLevel;
 	int curlyLevel;
+	vString *text;
 } blockState;
 
 static fieldDefinition TsFields[] = {
@@ -588,6 +589,7 @@ CTAGS_INLINE void parseNumber(const int c, tokenInfo *const token, int *parsed,
 	{
 		if (c == '-')
 		{
+			vStringPut (token->string, (char) c);
 			result->status = PARSER_NEEDS_MORE_INPUT;
 			*parsed += 1;
 
@@ -598,6 +600,7 @@ CTAGS_INLINE void parseNumber(const int c, tokenInfo *const token, int *parsed,
 
 	if (isdigit (c))
 	{
+		vStringPut (token->string, (char) c);
 		result->status = PARSER_NEEDS_MORE_INPUT;
 		*parsed += 1;
 
@@ -724,6 +727,7 @@ CTAGS_INLINE void parseString(const int c, tokenInfo *const token, const char qu
 		if (c == quote)
 		{
 			*prev = c;
+			vStringPut (token->string, (char) c);
 			result->status = PARSER_NEEDS_MORE_INPUT;
 		}
 		else
@@ -740,6 +744,7 @@ CTAGS_INLINE void parseString(const int c, tokenInfo *const token, const char qu
 		return;
 	}
 
+	vStringPut (token->string, (char) c);
 	if (c == '\\' && *prev == '\\')
 	{
 		*prev = '\1';
@@ -786,6 +791,13 @@ CTAGS_INLINE void parseBlock(const int c, tokenInfo *const token, tokenType cons
 		state->parsed = 1;
 	}
 
+	if (c != EOF)
+	{
+		if (state->text == NULL)
+			state->text = vStringNew ();
+		vStringPut (state->text, (char) c);
+	}
+
 	if (c == '{')
 		state->curlyLevel += 1;
 	else if (c == '}')
@@ -797,12 +809,20 @@ CTAGS_INLINE void parseBlock(const int c, tokenInfo *const token, tokenType cons
 		state->nestLevel -= 1;
 	else if ((state->curlyLevel < 1 && c == ';') || c == EOF)
 	{
+		vStringDelete (state->text);
+		state->text = NULL;
 		result->status = PARSER_FAILED;
 		return;
 	}
 
 	if (state->nestLevel <= 0)
 	{
+		if (state->text)
+		{
+			vStringCopy (token->string, state->text);
+			vStringDelete (state->text);
+			state->text = NULL;
+		}
 		initToken (token, ttype);
 		result->status = PARSER_FINISHED;
 
