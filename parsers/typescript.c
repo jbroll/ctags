@@ -409,6 +409,166 @@ static int emitTag(const tokenInfo *const token, const tsKind kind)
 	return makeTagEntry (&e);
 }
 
+static void sanitizeRawText (vString *text)
+{
+	size_t i;
+
+	TRACE_ENTER ();
+	for (i = 0; i < vStringLength (text); i++)
+	{
+		unsigned char c = (unsigned char) vStringChar (text, i);
+		if (c < 0x20 || c == 0x7F)
+			vStringChar (text, i) = ' ';
+	}
+	TRACE_LEAVE ();
+}
+
+static void attachSignature (const int index, vString *signature, vString *returnType)
+{
+	tagEntryInfo *e;
+
+	TRACE_ENTER ();
+	if (index == CORK_NIL)
+	{
+		vStringDelete (signature);
+		vStringDelete (returnType);
+		TRACE_LEAVE ();
+		return;
+	}
+
+	e = getEntryInCorkQueue (index);
+	if (e == NULL)
+	{
+		vStringDelete (signature);
+		vStringDelete (returnType);
+		TRACE_LEAVE ();
+		return;
+	}
+
+	if (signature && vStringLength (signature) > 0)
+	{
+		sanitizeRawText (signature);
+		e->extensionFields.signature = vStringDeleteUnwrap (signature);
+	}
+	else
+		vStringDelete (signature);
+
+	if (returnType && vStringLength (returnType) > 0)
+	{
+		sanitizeRawText (returnType);
+		e->extensionFields.typeRef [0] = eStrdup ("typename");
+		e->extensionFields.typeRef [1] = vStringDeleteUnwrap (returnType);
+	}
+	else
+		vStringDelete (returnType);
+	TRACE_LEAVE ();
+}
+
+static void appendRawToken (vString *signature, tokenInfo *const token)
+{
+	char last;
+
+	TRACE_ENTER ();
+	if (signature == NULL)
+	{
+		TRACE_LEAVE ();
+		return;
+	}
+	last = vStringLength (signature) > 0 ?
+		vStringChar (signature, vStringLength (signature) - 1) : '\0';
+
+	switch (token->type)
+	{
+		case TOKEN_IDENTIFIER:
+		case TOKEN_KEYWORD:
+		case TOKEN_NUMBER:
+		case TOKEN_STRING:
+			if (isalnum ((unsigned char) last) || last == '_' || last == '$' ||
+				last == ')' || last == ']' || last == '}' || last == '>' ||
+				last == '?' || last == '@' || last == ';')
+				vStringPut (signature, ' ');
+			vStringCat (signature, token->string);
+			break;
+		case TOKEN_PARENS:
+		case TOKEN_GENERIC:
+		case TOKEN_CURLIES:
+		case TOKEN_SQUARES:
+			vStringCat (signature, token->string);
+			break;
+		case TOKEN_COLON:
+			vStringPut (signature, ':');
+			vStringPut (signature, ' ');
+			break;
+		case TOKEN_COMMA:
+			vStringPut (signature, ',');
+			vStringPut (signature, ' ');
+			break;
+		case TOKEN_SEMICOLON:
+			vStringPut (signature, ';');
+			vStringPut (signature, ' ');
+			break;
+		case TOKEN_EQUAL_SIGN:
+			if (last != '\0' && last != ' ' && last != '(')
+				vStringPut (signature, ' ');
+			vStringPut (signature, '=');
+			vStringPut (signature, ' ');
+			break;
+		case TOKEN_ARROW:
+			if (last != '\0' && last != ' ' && last != '(')
+				vStringPut (signature, ' ');
+			vStringCatS (signature, "=>");
+			vStringPut (signature, ' ');
+			break;
+		case TOKEN_PIPE:
+			if (last != '\0' && last != ' ' && last != '(')
+				vStringPut (signature, ' ');
+			vStringPut (signature, '|');
+			vStringPut (signature, ' ');
+			break;
+		case TOKEN_AMPERSAND:
+			if (last != '\0' && last != ' ' && last != '(')
+				vStringPut (signature, ' ');
+			vStringPut (signature, '&');
+			vStringPut (signature, ' ');
+			break;
+		case TOKEN_QUESTION_MARK:
+			vStringPut (signature, '?');
+			break;
+		case TOKEN_PERIOD:
+			vStringPut (signature, '.');
+			break;
+		case TOKEN_AT:
+			vStringPut (signature, '@');
+			break;
+		case TOKEN_STAR:
+			vStringPut (signature, '*');
+			break;
+		case TOKEN_OPEN_PAREN:
+			vStringPut (signature, '(');
+			break;
+		case TOKEN_OPEN_SQUARE:
+			vStringPut (signature, '[');
+			break;
+		case TOKEN_OPEN_CURLY:
+			vStringPut (signature, '{');
+			break;
+		case TOKEN_CLOSE_PAREN:
+			if (last == ' ')
+				vStringLength (signature) -= 1;
+			vStringPut (signature, ')');
+			break;
+		case TOKEN_CLOSE_SQUARE:
+			vStringPut (signature, ']');
+			break;
+		case TOKEN_CLOSE_CURLY:
+			vStringPut (signature, '}');
+			break;
+		default:
+			break;
+	}
+	TRACE_LEAVE ();
+}
+
 static void *newPoolToken (void *createArg CTAGS_ATTR_UNUSED)
 {
 	tokenInfo *token = xMalloc (1, tokenInfo);
@@ -1074,6 +1234,7 @@ static void parseInterfaceBody (const int scope, tokenInfo *const token)
 	tokenInfo *member = NULL;
 	bool parsingType = false;
 	int visibility = 0;
+	vString *genericPrefix = NULL;
 
 	do
 	{
@@ -1156,14 +1317,38 @@ static void parseInterfaceBody (const int scope, tokenInfo *const token)
 				case TOKEN_PARENS:
 					if (!parsingType && member)
 					{
-						emitTag (member, TSTAG_METHOD);
+						const int nscope = emitTag (member, TSTAG_METHOD);
+						vString *signature = vStringNew ();
+
+						vStringCopy (signature, token->string);
+						if (genericPrefix && vStringLength (genericPrefix) > 0)
+						{
+							vString *withGeneric = vStringNew ();
+							vStringCat (withGeneric, genericPrefix);
+							vStringCat (withGeneric, signature);
+							vStringDelete (signature);
+							signature = withGeneric;
+						}
+						vStringDelete (genericPrefix);
+						genericPrefix = NULL;
+						attachSignature (nscope, signature, NULL);
 						deleteToken (member);
 						member = NULL;
 						visibility = 0;
 					}
+					parsingType = false;
+					break;
+				case TOKEN_GENERIC:
+					if (!parsingType && member)
+					{
+						vStringDelete (genericPrefix);
+						genericPrefix = vStringNew ();
+						vStringCopy (genericPrefix, token->string);
+					}
+					parsingType = false;
+					break;
 				case TOKEN_SQUARES:
 				case TOKEN_CURLIES:
-				case TOKEN_GENERIC:
 				case TOKEN_SEMICOLON:
 				case TOKEN_COMMA:
 				case TOKEN_STRING:
@@ -1181,6 +1366,8 @@ static void parseInterfaceBody (const int scope, tokenInfo *const token)
 		emitTag (member, TSTAG_PROPERTY);
 		deleteToken (member);
 	}
+
+	vStringDelete (genericPrefix);
 
 	TRACE_LEAVE();
 }
@@ -1597,7 +1784,8 @@ MULTI_CHAR_PARSER_DEF (FunctionArgsAfterParenChars, "|&=?[]{};)\n:,.@",
 		TOKEN_OPEN_SQUARE, TOKEN_CLOSE_SQUARE, TOKEN_OPEN_CURLY, TOKEN_CLOSE_CURLY,
 		TOKEN_SEMICOLON, TOKEN_CLOSE_PAREN, TOKEN_NL, TOKEN_COLON, TOKEN_COMMA,
 		TOKEN_PERIOD, TOKEN_AT)
-static void parseFunctionArgs (const int scope, tokenInfo *const token)
+static void parseFunctionArgs (const int scope, tokenInfo *const token,
+							   vString **signature)
 {
 	TRACE_ENTER();
 
@@ -1605,6 +1793,7 @@ static void parseFunctionArgs (const int scope, tokenInfo *const token)
 	bool parsingType = false;
 	int nestLevel = 0;
 	tokenInfo *member = NULL;
+	vString *captured = signature ? vStringNew () : NULL;
 
 	do
 	{
@@ -1614,10 +1803,13 @@ static void parseFunctionArgs (const int scope, tokenInfo *const token)
 								parseComment,
 								parseFunctionArgsChars,
 								NULL);
+		if (parsed)
+			appendRawToken (captured, token);
 	} while (parsed && token->type != TOKEN_OPEN_PAREN);
 
 	if (! parsed)
 	{
+		vStringDelete (captured);
 		TRACE_LEAVE_IN_THE_MIDDLE();
 		return;
 	}
@@ -1641,6 +1833,7 @@ static void parseFunctionArgs (const int scope, tokenInfo *const token)
 
 		if (parsed)
 		{
+			appendRawToken (captured, token);
 			switch (token->type)
 			{
 				case TOKEN_AT:
@@ -1684,6 +1877,8 @@ static void parseFunctionArgs (const int scope, tokenInfo *const token)
 		}
 	} while (parsed && token->type != TOKEN_CLOSE_PAREN);
 
+	if (signature)
+		*signature = captured;
 	TRACE_LEAVE();
 }
 
@@ -1710,7 +1905,8 @@ static void parseFunctionBody (const int scope, tokenInfo *const token)
 								parseGeneric,
 								NULL);
 
-	} while (parsed && ! isType (token, TOKEN_OPEN_CURLY));
+	} while (parsed && ! isType (token, TOKEN_OPEN_CURLY)
+			 && ! isType (token, TOKEN_SEMICOLON));
 
 	if (! parsed || isType (token, TOKEN_SEMICOLON))
 	{
@@ -1799,7 +1995,12 @@ static void parseFunction (const int scope, tokenInfo *const token)
 	const int nscope = emitTag (token,
 								isGenerator ? TSTAG_GENERATOR : TSTAG_FUNCTION);
 
-	parseFunctionArgs (nscope, token);
+	{
+		vString *signature = NULL;
+
+		parseFunctionArgs (nscope, token, &signature);
+		attachSignature (nscope, signature, NULL);
+	}
 	parseFunctionBody (nscope, token);
 
 	TRACE_LEAVE();
@@ -1808,7 +2009,7 @@ static void parseFunction (const int scope, tokenInfo *const token)
 MULTI_CHAR_PARSER_DEF (PropertyTypeChars, "\n;|&,)",
 		TOKEN_NL, TOKEN_SEMICOLON, TOKEN_PIPE, TOKEN_AMPERSAND,
 		TOKEN_COMMA, TOKEN_CLOSE_PAREN)
-static void parsePropertyType (tokenInfo *const token)
+static void parsePropertyType (tokenInfo *const token, vString *capturedType)
 {
 	TRACE_ENTER();
 
@@ -1867,6 +2068,9 @@ static void parsePropertyType (tokenInfo *const token)
 		}
 
 
+		if (parsed && capturedType && ! isType (token, TOKEN_CLOSE_PAREN))
+			appendRawToken (capturedType, token);
+
 		if (isType (token, TOKEN_ARROW))
 			parseReturnValue = true;
 	} while (parsed
@@ -1893,14 +2097,21 @@ static void parsePropertyType (tokenInfo *const token)
 }
 
 MULTI_CHAR_PARSER_DEF (ConstructorParamsChars, "\n(", TOKEN_NL, TOKEN_OPEN_PAREN)
-MULTI_CHAR_PARSER_DEF (ConstructorParamsAfterParenChars, "\n:,)@",
-		TOKEN_NL, TOKEN_COLON, TOKEN_COMMA, TOKEN_CLOSE_PAREN, TOKEN_AT)
+MULTI_CHAR_PARSER_DEF (ConstructorParamsAfterParenChars, "\n:,)@=?",
+		TOKEN_NL, TOKEN_COLON, TOKEN_COMMA, TOKEN_CLOSE_PAREN, TOKEN_AT,
+		TOKEN_EQUAL_SIGN, TOKEN_QUESTION_MARK)
+MULTI_CHAR_PARSER_DEF (ConstructorDefaultValueChars, "\n,)}:=?<>|&!.*+-/%",
+		TOKEN_NL, TOKEN_COMMA, TOKEN_CLOSE_PAREN, TOKEN_CLOSE_CURLY,
+		TOKEN_COLON, TOKEN_EQUAL_SIGN, TOKEN_QUESTION_MARK, TOKEN_LOWER,
+		TOKEN_GREATER, TOKEN_PIPE, TOKEN_AMPERSAND, TOKEN_BANG, TOKEN_PERIOD,
+		TOKEN_STAR, TOKEN_PLUS, TOKEN_MINUS, TOKEN_DIV, TOKEN_POWER)
 static void parseConstructorParams (const int classScope, const int constrScope,
-									tokenInfo *const token)
+									tokenInfo *const token, vString **signature)
 {
 	TRACE_ENTER();
 
 	bool parsed = false;
+	vString *captured = signature ? vStringNew () : NULL;
 
 	do
 	{
@@ -1910,10 +2121,13 @@ static void parseConstructorParams (const int classScope, const int constrScope,
 								parseConstructorParamsChars,
 								parseComment,
 								NULL);
+		if (parsed)
+			appendRawToken (captured, token);
 	} while (parsed && ! isType (token, TOKEN_OPEN_PAREN));
 
 	if (! parsed)
 	{
+		vStringDelete (captured);
 		TRACE_LEAVE();
 		return;
 	}
@@ -1938,6 +2152,7 @@ static void parseConstructorParams (const int classScope, const int constrScope,
 
 		if (parsed)
 		{
+			appendRawToken (captured, token);
 			switch (token->type)
 			{
 				case TOKEN_AT:
@@ -1956,7 +2171,36 @@ static void parseConstructorParams (const int classScope, const int constrScope,
 					break;
 				case TOKEN_COLON:
 					uwiUngetC (':');
-					parsePropertyType (token);
+					parsePropertyType (token, captured);
+					break;
+				case TOKEN_EQUAL_SIGN:
+					visibility = 0;
+					{
+						bool done = false;
+						while (! done)
+						{
+							clearPoolToken (token);
+							parsed = tryInSequence (token, false,
+													parseComment,
+													parseParens,
+													parseCurlies,
+													parseSquares,
+													parseGeneric,
+													parseStringSQuote,
+													parseStringDQuote,
+													parseStringTemplate,
+													parseStringRegex,
+													parseNumber,
+													parseConstructorDefaultValueChars,
+													parseIdentifier,
+													NULL);
+							if (parsed)
+								appendRawToken (captured, token);
+							if (! parsed || isType (token, TOKEN_COMMA) ||
+								isType (token, TOKEN_CLOSE_PAREN))
+								done = true;
+						}
+					}
 					break;
 				case TOKEN_IDENTIFIER:
 					member = newToken ();
@@ -1982,6 +2226,8 @@ static void parseConstructorParams (const int classScope, const int constrScope,
 		}
 	} while (parsed && ! isType (token, TOKEN_CLOSE_PAREN));
 
+	if (signature)
+		*signature = captured;
 	TRACE_LEAVE();
 }
 
@@ -2046,6 +2292,7 @@ static void parseClassBody (const int scope, tokenInfo *const token)
 	bool parsingValue = false;
 	int visibility = 0;
 	bool isStatic = false;
+	vString *genericPrefix = NULL;
 
 	do
 	{
@@ -2107,7 +2354,15 @@ static void parseClassBody (const int scope, tokenInfo *const token)
 							member = NULL;
 							visibility = 0;
 
-							parseConstructorParams (scope, nscope, token);
+							{
+								vString *signature = NULL;
+
+								parseConstructorParams (scope, nscope, token,
+														&signature);
+								attachSignature (nscope, signature, NULL);
+								vStringDelete (genericPrefix);
+								genericPrefix = NULL;
+							}
 
 							parseFunctionBody (nscope, token);
 							parsingValue = false;
@@ -2156,7 +2411,7 @@ static void parseClassBody (const int scope, tokenInfo *const token)
 					break;		/* Just consuming the token */
 				case TOKEN_COLON:
 					uwiUngetC (':');
-					parsePropertyType (token);
+					parsePropertyType (token, NULL);
 				case TOKEN_SEMICOLON:
 					if (member)
 					{
@@ -2167,6 +2422,8 @@ static void parseClassBody (const int scope, tokenInfo *const token)
 						visibility = 0;
 						isStatic = false;
 					}
+					vStringDelete (genericPrefix);
+					genericPrefix = NULL;
 					parsingValue = false;
 					break;
 				case TOKEN_STAR:
@@ -2194,6 +2451,11 @@ static void parseClassBody (const int scope, tokenInfo *const token)
 				case TOKEN_CURLIES:
 					parsingValue = false;
 					break;
+				case TOKEN_GENERIC:
+					vStringDelete (genericPrefix);
+					genericPrefix = vStringNew ();
+					vStringCopy (genericPrefix, token->string);
+					break;
 				case TOKEN_OPEN_PAREN:
 					uwiUngetC ('(');
 					if (! member) {
@@ -2209,7 +2471,25 @@ static void parseClassBody (const int scope, tokenInfo *const token)
 					deleteToken (member);
 					member = NULL;
 
-					parseFunctionArgs (nscope, token);
+					{
+						vString *signature = NULL;
+
+						parseFunctionArgs (nscope, token, &signature);
+						if (genericPrefix && vStringLength (genericPrefix) > 0)
+						{
+							vString *withGeneric = vStringNew ();
+							vStringCat (withGeneric, genericPrefix);
+							if (signature)
+							{
+								vStringCat (withGeneric, signature);
+								vStringDelete (signature);
+							}
+							signature = withGeneric;
+						}
+						vStringDelete (genericPrefix);
+						genericPrefix = NULL;
+						attachSignature (nscope, signature, NULL);
+					}
 					parseFunctionBody (nscope, token);
 
 					isGenerator = false;
@@ -2260,6 +2540,8 @@ static void parseClassBody (const int scope, tokenInfo *const token)
 	}
 	else if (member)
 		deleteToken (member);
+
+	vStringDelete (genericPrefix);
 
 	TRACE_LEAVE();
 }
